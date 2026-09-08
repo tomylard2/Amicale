@@ -1,5 +1,6 @@
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
+import { BENEFICIAIRE_LABELS, type Beneficiaire } from "@/lib/constants";
 
 /**
  * Combine des classes Tailwind en gérant les conflits (ex: "p-2" + "p-4"
@@ -69,6 +70,29 @@ export function reservationTotalPrice(
   }[],
 ): number {
   return items.reduce((sum, it) => sum + lineItemPrice(it), 0);
+}
+
+/** Libellé enrichi d'une ligne (matériel + bénéficiaire + options) pour le bon de réservation. */
+export function voucherItemLabel(it: {
+  equipment: { nom: string };
+  beneficiaire: string | null;
+  optionsChoisies: string | null;
+}): string {
+  let label = it.equipment.nom;
+  if (it.beneficiaire) {
+    label += ` (${BENEFICIAIRE_LABELS[it.beneficiaire as Beneficiaire] ?? it.beneficiaire})`;
+  }
+  if (it.optionsChoisies) {
+    try {
+      const opts = JSON.parse(it.optionsChoisies);
+      if (Array.isArray(opts) && opts.length > 0) {
+        label += ` — options : ${opts.join(", ")}`;
+      }
+    } catch {
+      // ignore
+    }
+  }
+  return label;
 }
 
 /** Formate une date en français (ex: "samedi 19 juillet 2026") */

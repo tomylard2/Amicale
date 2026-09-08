@@ -118,3 +118,18 @@ export const ALLOWED_BENEFICIAIRES: Record<MemberCategory, Beneficiaire[]> = {
   SERVON: [BENEFICIAIRES.AUTRE_AMICALE, BENEFICIAIRES.AUTRE_ASSOCIATION],
   AUTRE: [BENEFICIAIRES.AUTRE_ASSOCIATION],
 };
+
+/** Statut d'une facture. */
+export const INVOICE_STATUS = {
+  /** Créée directement par un admin, ou déjà validée. */
+  VALIDEE: "VALIDEE",
+  /** Demandée par un membre depuis sa réservation, à contrôler avant envoi. */
+  EN_ATTENTE_VALIDATION: "EN_ATTENTE_VALIDATION",
+} as const;
+
+export type InvoiceStatus = (typeof INVOICE_STATUS)[keyof typeof INVOICE_STATUS];
+
+export const INVOICE_STATUS_LABELS: Record<InvoiceStatus, string> = {
+  VALIDEE: "Validée",
+  EN_ATTENTE_VALIDATION: "À valider",
+};

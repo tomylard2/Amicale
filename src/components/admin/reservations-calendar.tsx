@@ -33,11 +33,14 @@ export function ReservationsCalendar({
   year,
   monthIndex,
   byDay,
+  blockedByDay,
   baseQuery,
 }: {
   year: number;
   monthIndex: number;
   byDay: Map<string, DayEquipmentSummary>;
+  /** Matériel(s) indisponible(s) ce jour-là (indisponibilités déclarées). */
+  blockedByDay: Map<string, string[]>;
   /** Filtres actifs (statut, membre) à préserver dans les liens de navigation. */
   baseQuery: Record<string, string | undefined>;
 }) {
@@ -105,10 +108,30 @@ export function ReservationsCalendar({
             }
             const key = `${year}-${pad(monthIndex + 1)}-${pad(day)}`;
             const summary = byDay.get(key) ?? [];
+            const blocked = blockedByDay.get(key) ?? [];
             const hasReservations = summary.length > 0;
+            const hasBlocked = blocked.length > 0;
             const dayContent = (
               <>
                 <p className="text-[11px] font-medium mb-0.5">{day}</p>
+                {hasBlocked && (
+                  <ul className="space-y-0.5 mb-0.5">
+                    {blocked.slice(0, 2).map((label, i) => (
+                      <li
+                        key={i}
+                        className="text-[9.5px] leading-tight text-amber-800 bg-amber-100 rounded px-1 truncate"
+                        title={`Indisponible : ${label}`}
+                      >
+                        🔒 {label}
+                      </li>
+                    ))}
+                    {blocked.length > 2 && (
+                      <li className="text-[9.5px] text-amber-800">
+                        +{blocked.length - 2} autre{blocked.length - 2 > 1 ? "s" : ""}
+                      </li>
+                    )}
+                  </ul>
+                )}
                 {hasReservations && (
                   <ul className="space-y-0.5">
                     {summary.slice(0, 3).map((s) => (
@@ -130,20 +153,35 @@ export function ReservationsCalendar({
               </>
             );
             const cellClass = `min-h-[72px] rounded-md border p-1 block ${
-              isToday(day) ? "border-primary bg-primary/5" : "border-border"
-            } ${hasReservations ? "hover:border-primary hover:bg-primary/5 cursor-pointer" : ""}`;
+              isToday(day)
+                ? "border-primary bg-primary/5"
+                : hasBlocked
+                  ? "border-amber-200 bg-amber-50/50"
+                  : "border-border"
+            } ${hasReservations || hasBlocked ? "hover:border-primary hover:bg-primary/5 cursor-pointer" : ""}`;
 
-            if (!hasReservations) {
+            if (hasReservations) {
               return (
-                <div key={`${wi}-${di}`} className={cellClass}>
+                <Link key={`${wi}-${di}`} href={dayHref(key)} className={cellClass}>
                   {dayContent}
-                </div>
+                </Link>
+              );
+            }
+            if (hasBlocked) {
+              return (
+                <Link
+                  key={`${wi}-${di}`}
+                  href="/admin/indisponibilites"
+                  className={cellClass}
+                >
+                  {dayContent}
+                </Link>
               );
             }
             return (
-              <Link key={`${wi}-${di}`} href={dayHref(key)} className={cellClass}>
+              <div key={`${wi}-${di}`} className={cellClass}>
                 {dayContent}
-              </Link>
+              </div>
             );
           }),
         )}

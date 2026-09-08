@@ -7,9 +7,12 @@ import { sendInvoiceEmail } from "@/lib/actions/invoice";
 export function SendInvoiceButton({
   id,
   alreadySent,
+  label,
 }: {
   id: string;
   alreadySent: boolean;
+  /** Libellé personnalisé (ex: "Valider et envoyer" pour une demande en attente). */
+  label?: string;
 }) {
   const [state, formAction, pending] = useActionState(sendInvoiceEmail, {});
 
@@ -20,9 +23,7 @@ export function SendInvoiceButton({
         <Button type="submit" disabled={pending}>
           {pending
             ? "Envoi en cours..."
-            : alreadySent
-              ? "Renvoyer par e-mail"
-              : "Envoyer par e-mail"}
+            : (label ?? (alreadySent ? "Renvoyer par e-mail" : "Envoyer par e-mail"))}
         </Button>
       </form>
       {state.error && (

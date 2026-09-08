@@ -7,11 +7,13 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/badge";
 import { CancelReservationButton } from "@/components/reservation/cancel-reservation-button";
+import { RequestInvoiceButton } from "@/components/reservation/request-invoice-button";
 import {
   STATUS_LABELS,
   RESERVATION_STATUS,
   ROLES,
   BENEFICIAIRE_LABELS,
+  INVOICE_STATUS,
   type ReservationStatus,
   type Beneficiaire,
 } from "@/lib/constants";
@@ -57,6 +59,13 @@ export default async function ReservationDetailPage({
 
   const isAdmin = session!.user.role === ROLES.ADMIN;
   if (reservation.userId !== session!.user.id && !isAdmin) notFound();
+
+  const existingInvoice = !isAdmin
+    ? await prisma.invoice.findFirst({
+        where: { reservationId: id },
+        orderBy: { createdAt: "desc" },
+      })
+    : null;
 
   const today = parseDateInput(todayInput());
   const modifiable =
@@ -187,15 +196,40 @@ export default async function ReservationDetailPage({
         </p>
       )}
 
-      {isAdmin && (
-        <div className="border-t border-border pt-4">
+      <div className="border-t border-border pt-4 flex items-center gap-3 flex-wrap">
+        <Button asChild variant="outline">
+          <a
+            href={`/espace/reservations/${reservation.id}/bon/pdf`}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Voir le bon de réservation
+          </a>
+        </Button>
+        {isAdmin && (
           <Button asChild variant="outline">
             <Link href={`/admin/factures/nouvelle?reservationId=${reservation.id}`}>
               Créer une facture pour cette réservation
             </Link>
           </Button>
-        </div>
-      )}
+        )}
+        {!isAdmin && !existingInvoice && (
+          <RequestInvoiceButton reservationId={reservation.id} />
+        )}
+        {!isAdmin &&
+          existingInvoice &&
+          existingInvoice.statut === INVOICE_STATUS.EN_ATTENTE_VALIDATION && (
+            <p className="text-sm text-muted-foreground">
+              Facture demandée, en attente de validation par un administrateur.
+            </p>
+          )}
+        {!isAdmin && existingInvoice && existingInvoice.sentAt && (
+          <p className="text-sm text-muted-foreground">
+            Facture envoyée par e-mail le{" "}
+            {formatDateLongue(existingInvoice.sentAt)}.
+          </p>
+        )}
+      </div>
     </div>
   );
 }

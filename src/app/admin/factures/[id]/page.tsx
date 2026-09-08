@@ -6,6 +6,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { SendInvoiceButton } from "@/components/admin/send-invoice-button";
 import { formatEuros, formatDateLongue } from "@/lib/utils";
+import { INVOICE_STATUS } from "@/lib/constants";
 
 export const metadata: Metadata = {
   title: "Détail de la facture",
@@ -29,12 +30,24 @@ export default async function FactureDetailPage({
     <div className="space-y-6 max-w-2xl">
       <div className="flex items-center justify-between gap-4 flex-wrap">
         <div>
-          <h1 className="text-2xl font-bold">Facture {invoice.numero}</h1>
+          <div className="flex items-center gap-2 flex-wrap">
+            <h1 className="text-2xl font-bold">Facture {invoice.numero}</h1>
+            {invoice.statut === INVOICE_STATUS.EN_ATTENTE_VALIDATION && (
+              <span className="inline-flex items-center rounded-full bg-amber-100 text-amber-800 px-2.5 py-0.5 text-xs font-medium">
+                À valider
+              </span>
+            )}
+          </div>
           <p className="text-muted-foreground mt-1">
             Émise le {formatDateLongue(invoice.dateEmission)}
             {invoice.sentAt &&
               ` · envoyée le ${formatDateLongue(invoice.sentAt)}`}
           </p>
+          {invoice.statut === INVOICE_STATUS.EN_ATTENTE_VALIDATION && (
+            <p className="text-sm text-amber-800 mt-1">
+              Demandée par le membre — vérifiez les montants avant d&apos;envoyer.
+            </p>
+          )}
         </div>
         <Link href="/admin/factures" className="text-sm text-primary hover:underline">
           ← Toutes les factures
@@ -89,11 +102,22 @@ export default async function FactureDetailPage({
 
       <div className="flex items-center gap-3 flex-wrap">
         <Button asChild variant="outline">
+          <Link href={`/admin/factures/${invoice.id}/modifier`}>Modifier</Link>
+        </Button>
+        <Button asChild variant="outline">
           <a href={`/admin/factures/${invoice.id}/pdf`} target="_blank" rel="noopener noreferrer">
             Télécharger le PDF
           </a>
         </Button>
-        <SendInvoiceButton id={invoice.id} alreadySent={!!invoice.sentAt} />
+        <SendInvoiceButton
+          id={invoice.id}
+          alreadySent={!!invoice.sentAt}
+          label={
+            invoice.statut === INVOICE_STATUS.EN_ATTENTE_VALIDATION
+              ? "Valider et envoyer"
+              : undefined
+          }
+        />
       </div>
     </div>
   );

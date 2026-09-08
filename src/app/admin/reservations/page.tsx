@@ -111,7 +111,19 @@ export default async function AdminReservationsPage({
   }
   // periode === "toutes" : aucune contrainte de date
 
-  const [reservations, users] = await Promise.all([
+  // Indisponibilités affichées dans la même fenêtre de dates que les réservations.
+  const blockedWhere: Prisma.BlockedPeriodWhereInput = {};
+  if (isValidDateInput(date)) {
+    const d = parseDateInput(date);
+    blockedWhere.dateDebut = { lte: d };
+    blockedWhere.dateFin = { gte: d };
+  } else if (periode === "a_venir") {
+    blockedWhere.dateFin = { gte: today };
+  } else if (periode === "passees") {
+    blockedWhere.dateFin = { lt: today };
+  }
+
+  const [reservations, users, blockedPeriods] = await Promise.all([
     prisma.reservation.findMany({
       where,
       include: {
@@ -121,10 +133,16 @@ export default async function AdminReservationsPage({
       orderBy: { dateDebut: "desc" },
     }),
     prisma.user.findMany({ orderBy: { nom: "asc" } }),
+    prisma.blockedPeriod.findMany({
+      where: blockedWhere,
+      include: { equipment: true },
+      orderBy: { dateDebut: "desc" },
+    }),
   ]);
 
   // Vue calendrier : agrège le matériel réservé par jour sur le mois affiché.
   const byDay = new Map<string, DayEquipmentSummary>();
+  const blockedDaysMap = new Map<string, string[]>();
   if (vueCalendrier) {
     const monthStart = new Date(year, monthIndex, 1);
     const monthEnd = new Date(year, monthIndex + 1, 0);
@@ -136,10 +154,16 @@ export default async function AdminReservationsPage({
     if (statut && statut in STATUS_LABELS) calendarWhere.statut = statut;
     if (userId) calendarWhere.userId = userId;
 
-    const monthReservations = await prisma.reservation.findMany({
-      where: calendarWhere,
-      include: { items: { include: { equipment: true } } },
-    });
+    const [monthReservations, monthBlocked] = await Promise.all([
+      prisma.reservation.findMany({
+        where: calendarWhere,
+        include: { items: { include: { equipment: true } } },
+      }),
+      prisma.blockedPeriod.findMany({
+        where: { dateDebut: { lte: monthEnd }, dateFin: { gte: monthStart } },
+        include: { equipment: true },
+      }),
+    ]);
 
     const daysInMonth = monthEnd.getDate();
     for (let d = 1; d <= daysInMonth; d++) {
@@ -164,6 +188,13 @@ export default async function AdminReservationsPage({
           })),
         );
       }
+
+      const blockedLabels = monthBlocked
+        .filter((b) => b.dateDebut <= day && b.dateFin >= day)
+        .map((b) => (b.equipment ? b.equipment.nom : "Tout le matériel"));
+      if (blockedLabels.length > 0) {
+        blockedDaysMap.set(key, blockedLabels);
+      }
     }
   }
 
@@ -175,6 +206,8 @@ export default async function AdminReservationsPage({
           <p className="text-muted-foreground mt-1">
             {reservations.length} réservation
             {reservations.length > 1 ? "s" : ""}
+            {blockedPeriods.length > 0 &&
+              ` · ${blockedPeriods.length} indisponibilité${blockedPeriods.length > 1 ? "s" : ""}`}
           </p>
         </div>
         <div className="inline-flex rounded-lg border border-border overflow-hidden text-sm">
@@ -278,14 +311,41 @@ export default async function AdminReservationsPage({
           year={year}
           monthIndex={monthIndex}
           byDay={byDay}
+          blockedByDay={blockedDaysMap}
           baseQuery={{ statut, userId }}
         />
-      ) : reservations.length === 0 ? (
+      ) : reservations.length === 0 && blockedPeriods.length === 0 ? (
         <Card className="p-10 text-center text-muted-foreground">
-          Aucune réservation ne correspond à ces critères.
+          Aucune réservation ni indisponibilité ne correspond à ces critères.
         </Card>
       ) : (
         <div className="space-y-3">
+          {blockedPeriods.map((b) => (
+            <Card key={`blocked-${b.id}`} className="border-amber-200 bg-amber-50/50">
+              <CardContent>
+                <div className="flex items-start justify-between gap-4 flex-wrap">
+                  <div>
+                    <p className="font-medium text-amber-900">
+                      🔒 Indisponible : {b.equipment ? b.equipment.nom : "Tout le matériel"}
+                    </p>
+                    <p className="text-sm text-muted-foreground">
+                      Du {formatDateCourte(b.dateDebut)} au{" "}
+                      {formatDateCourte(b.dateFin)}
+                    </p>
+                    <p className="text-sm text-muted-foreground italic mt-1">
+                      « {b.motif} »
+                    </p>
+                  </div>
+                  <Link
+                    href="/admin/indisponibilites"
+                    className="text-sm text-primary hover:underline whitespace-nowrap"
+                  >
+                    Gérer
+                  </Link>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
           {reservations.map((r) => {
             const cautionTotale = r.items.reduce(
               (sum, it) => sum + it.quantite * (it.equipment.caution ?? 0),

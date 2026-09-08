@@ -9,6 +9,10 @@ import { createInvoice, type InvoiceFormState } from "@/lib/actions/invoice";
 import { formatEuros } from "@/lib/utils";
 
 type InvoiceItemDraft = { description: string; quantite: number; montant: number };
+type InvoiceAction = (
+  state: InvoiceFormState,
+  formData: FormData,
+) => Promise<InvoiceFormState>;
 
 function FieldError({ messages }: { messages?: string[] }) {
   if (!messages?.length) return null;
@@ -16,18 +20,34 @@ function FieldError({ messages }: { messages?: string[] }) {
 }
 
 export function InvoiceForm({
+  action = createInvoice,
+  invoiceId,
   reservationId,
   initialClientNom,
   initialClientEmail,
+  initialClientAdresse,
+  initialCaution,
+  initialNotes,
   initialItems,
+  submitLabel = "Créer la facture",
+  submitPendingLabel = "Création...",
+  cancelHref = "/admin/factures",
 }: {
+  action?: InvoiceAction;
+  invoiceId?: string;
   reservationId?: string;
   initialClientNom?: string;
   initialClientEmail?: string;
+  initialClientAdresse?: string;
+  initialCaution?: number;
+  initialNotes?: string;
   initialItems?: InvoiceItemDraft[];
+  submitLabel?: string;
+  submitPendingLabel?: string;
+  cancelHref?: string;
 }) {
   const [state, formAction, pending] = useActionState<InvoiceFormState, FormData>(
-    createInvoice,
+    action,
     {},
   );
   const [items, setItems] = useState<InvoiceItemDraft[]>(
@@ -52,6 +72,7 @@ export function InvoiceForm({
 
   return (
     <form action={formAction} className="space-y-5 max-w-2xl">
+      {invoiceId && <input type="hidden" name="id" value={invoiceId} />}
       {reservationId && (
         <input type="hidden" name="reservationId" value={reservationId} />
       )}
@@ -93,6 +114,7 @@ export function InvoiceForm({
         <Input
           id="clientAdresse"
           name="clientAdresse"
+          defaultValue={initialClientAdresse}
           placeholder="Facultatif"
         />
         <FieldError messages={state.fieldErrors?.clientAdresse} />
@@ -160,6 +182,7 @@ export function InvoiceForm({
           type="number"
           min={0}
           step="0.01"
+          defaultValue={initialCaution ?? ""}
           placeholder="Facultatif"
         />
         <FieldError messages={state.fieldErrors?.caution} />
@@ -171,6 +194,7 @@ export function InvoiceForm({
           id="notes"
           name="notes"
           rows={3}
+          defaultValue={initialNotes}
           placeholder="Facultatif : conditions de paiement, précisions..."
           className="flex w-full rounded-lg border border-input bg-card px-3 py-2 text-sm placeholder:text-muted-foreground"
         />
@@ -179,10 +203,10 @@ export function InvoiceForm({
 
       <div className="flex items-center gap-3 pt-2">
         <Button type="submit" disabled={pending}>
-          {pending ? "Création..." : "Créer la facture"}
+          {pending ? submitPendingLabel : submitLabel}
         </Button>
         <Button asChild variant="outline" type="button">
-          <Link href="/admin/factures">Annuler</Link>
+          <Link href={cancelHref}>Annuler</Link>
         </Button>
       </div>
     </form>

@@ -145,6 +145,9 @@ model Invoice {
   clientAdresse String?
   notes         String?
   caution       Float?
+  // VALIDEE (créée/validée par un admin) | EN_ATTENTE_VALIDATION (demandée
+  // par un membre depuis sa réservation, en attente de contrôle des prix)
+  statut        String    @default("VALIDEE")
   dateEmission  DateTime  @default(now())
   sentAt        DateTime? // dernier envoi par e-mail
   createdAt     DateTime  @default(now())

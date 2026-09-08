@@ -46,6 +46,7 @@ export default async function MaterielPage() {
                 <tr className="border-b border-border text-left text-muted-foreground">
                   <th className="p-3 font-medium">Matériel</th>
                   <th className="p-3 font-medium">Quantité</th>
+                  <th className="p-3 font-medium">Prix</th>
                   <th className="p-3 font-medium">Caution</th>
                   <th className="p-3 font-medium">Statut</th>
                   <th className="p-3 font-medium text-right">Actions</th>
@@ -82,6 +83,36 @@ export default async function MaterielPage() {
                       </div>
                     </td>
                     <td className="p-3">{m.quantiteTotale}</td>
+                    <td className="p-3">
+                      {m.tarifBeneficiaire ? (
+                        <span className="text-xs">
+                          {m.prixAmicaleChateaubourg != null && (
+                            <span className="block">
+                              Château. : {formatEuros(m.prixAmicaleChateaubourg)}
+                            </span>
+                          )}
+                          {m.prixAutreAmicale != null && (
+                            <span className="block">
+                              Autre amicale : {formatEuros(m.prixAutreAmicale)}
+                            </span>
+                          )}
+                          {m.prixAutreAssociation != null && (
+                            <span className="block">
+                              Autre : {formatEuros(m.prixAutreAssociation)}
+                            </span>
+                          )}
+                        </span>
+                      ) : m.prix > 0 ? (
+                        <>
+                          {formatEuros(m.prix)}
+                          <span className="text-muted-foreground">
+                            {m.prixExponentiel ? " / unité" : " (forfait)"}
+                          </span>
+                        </>
+                      ) : (
+                        "—"
+                      )}
+                    </td>
                     <td className="p-3">
                       {m.caution != null ? formatEuros(m.caution) : "—"}
                     </td>
