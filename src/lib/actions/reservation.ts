@@ -15,7 +15,7 @@ import {
   type MemberCategory,
 } from "@/lib/constants";
 import { sendEmail, siteUrl } from "@/lib/email";
-import { formatDateLongue } from "@/lib/utils";
+import { formatDateLongue, lineItemPrice } from "@/lib/utils";
 
 export type ReservationState = {
   error?: string;
@@ -27,11 +27,13 @@ type DesiredItem = {
   quantite: number;
   options: string[];
   beneficiaire: string | null;
+  prix: number | null; // prix saisi par l'admin (mode édition), sinon null
 };
 
 /**
  * Collecte, depuis le formulaire, les quantités demandées (qty_<id>), les
- * options cochées (options_<id>) et le bénéficiaire choisi (beneficiaire_<id>).
+ * options cochées (options_<id>), le bénéficiaire (beneficiaire_<id>) et le
+ * prix éventuellement saisi par l'admin (prix_<id>).
  */
 function collectDesiredItems(formData: FormData): DesiredItem[] {
   const desired: DesiredItem[] = [];
@@ -46,7 +48,18 @@ function collectDesiredItems(formData: FormData): DesiredItem[] {
       .filter((o) => o.length > 0);
     const beneficiaire =
       String(formData.get(`beneficiaire_${equipmentId}`) ?? "").trim() || null;
-    desired.push({ equipmentId, quantite, options, beneficiaire });
+    const prixRaw = formData.get(`prix_${equipmentId}`);
+    const prix =
+      prixRaw != null && String(prixRaw).trim() !== ""
+        ? Number(prixRaw)
+        : null;
+    desired.push({
+      equipmentId,
+      quantite,
+      options,
+      beneficiaire,
+      prix: prix != null && Number.isFinite(prix) ? prix : null,
+    });
   }
   return desired;
 }
@@ -60,6 +73,7 @@ function buildItemsToCreate(
   desired: DesiredItem[],
   availability: Awaited<ReturnType<typeof computeAvailability>>,
   allowedBeneficiaires: Beneficiaire[],
+  allowPriceEdit: boolean,
 ) {
   const byId = new Map(availability.map((a) => [a.equipment.id, a]));
   return desired.map((d) => {
@@ -92,11 +106,27 @@ function buildItemsToCreate(
     const validLabels = new Set(a.equipment.options.map((o) => o.label));
     const chosen = d.options.filter((o) => validLabels.has(o));
 
+    // Prix personnalisé : seulement si l'admin y est autorisé ET a saisi un
+    // montant différent du prix calculé automatiquement (sinon on conserve le
+    // calcul automatique).
+    let prixCustom: number | null = null;
+    if (allowPriceEdit && d.prix != null && d.prix >= 0) {
+      const auto = lineItemPrice({
+        quantite: d.quantite,
+        beneficiaire,
+        equipment: a.equipment,
+      });
+      if (Math.round(d.prix * 100) !== Math.round(auto * 100)) {
+        prixCustom = d.prix;
+      }
+    }
+
     return {
       equipmentId: d.equipmentId,
       quantite: d.quantite,
       beneficiaire,
       optionsChoisies: chosen.length > 0 ? JSON.stringify(chosen) : null,
+      prixCustom,
     };
   });
 }
@@ -147,7 +177,12 @@ export async function createReservation(
       const availability = await computeAvailability(dateDebut, dateFin, {
         client: tx,
       });
-      const itemsToCreate = buildItemsToCreate(desired, availability, allowedBeneficiaires);
+      const itemsToCreate = buildItemsToCreate(
+        desired,
+        availability,
+        allowedBeneficiaires,
+        false, // pas d'édition de prix à la création (côté membre)
+      );
 
       await tx.reservation.create({
         data: {
@@ -246,6 +281,11 @@ export async function updateReservation(
       (existing.user.categorie as MemberCategory) ?? "CHATEAUBOURG"
     ];
 
+  // Seul un admin peut ajuster les prix, et uniquement tant que la réservation
+  // est en attente de validation.
+  const allowPriceEdit =
+    isAdmin && existing.statut === RESERVATION_STATUS.EN_ATTENTE;
+
   try {
     await prisma.$transaction(async (tx) => {
       // On exclut la réservation en cours de modification du calcul,
@@ -254,7 +294,12 @@ export async function updateReservation(
         client: tx,
         excludeReservationId: id,
       });
-      const itemsToCreate = buildItemsToCreate(desired, availability, allowedBeneficiaires);
+      const itemsToCreate = buildItemsToCreate(
+        desired,
+        availability,
+        allowedBeneficiaires,
+        allowPriceEdit,
+      );
 
       await tx.reservationItem.deleteMany({ where: { reservationId: id } });
       await tx.reservation.update({

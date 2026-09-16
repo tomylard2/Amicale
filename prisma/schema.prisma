@@ -114,6 +114,9 @@ model ReservationItem {
   // Bénéficiaire pour la tarification si le matériel a tarifBeneficiaire :
   // CHATEAUBOURG | AUTRE_AMICALE | AUTRE_ASSOCIATION
   beneficiaire    String?
+  // Prix personnalisé fixé par un admin (remplace le prix calculé pour cette
+  // ligne). null = prix automatique.
+  prixCustom      Float?
 
   @@index([reservationId])
   @@index([equipmentId])

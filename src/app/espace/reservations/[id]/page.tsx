@@ -139,6 +139,11 @@ export default async function ReservationDetailPage({
                         </span>
                         <span className="text-sm font-medium w-24 text-right">
                           {formatEuros(lineItemPrice(it))}
+                          {it.prixCustom != null && (
+                            <span className="block text-[10px] font-normal text-amber-600">
+                              ajusté
+                            </span>
+                          )}
                         </span>
                       </div>
                       {it.beneficiaire && (

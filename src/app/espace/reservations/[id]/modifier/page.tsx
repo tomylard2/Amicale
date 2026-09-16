@@ -11,6 +11,7 @@ import {
 } from "@/components/reservation/reservation-builder";
 import { updateReservation } from "@/lib/actions/reservation";
 import { computeAvailability } from "@/lib/availability";
+import { lineItemPrice } from "@/lib/utils";
 import {
   isValidDateInput,
   parseDateInput,
@@ -42,7 +43,10 @@ export default async function ModifierReservationPage({
 
   const reservation = await prisma.reservation.findUnique({
     where: { id },
-    include: { items: true, user: { select: { categorie: true } } },
+    include: {
+      items: { include: { equipment: true } },
+      user: { select: { categorie: true } },
+    },
   });
   if (!reservation) notFound();
 
@@ -93,11 +97,18 @@ export default async function ModifierReservationPage({
     prixAutreAssociation: a.equipment.prixAutreAssociation,
   }));
 
+  // Seul un admin peut ajuster les prix, et uniquement sur une réservation
+  // encore en attente de validation.
+  const allowPriceEdit =
+    isAdmin && reservation.statut === RESERVATION_STATUS.EN_ATTENTE;
+
   const initialQuantities: Record<string, number> = {};
   const initialOptions: Record<string, string[]> = {};
   const initialBeneficiaires: Record<string, Beneficiaire> = {};
+  const initialPrices: Record<string, number> = {};
   for (const it of reservation.items) {
     initialQuantities[it.equipmentId] = it.quantite;
+    initialPrices[it.equipmentId] = lineItemPrice(it);
     if (it.optionsChoisies) {
       try {
         initialOptions[it.equipmentId] = JSON.parse(it.optionsChoisies);
@@ -139,7 +150,9 @@ export default async function ModifierReservationPage({
         initialQuantities={initialQuantities}
         initialOptions={initialOptions}
         initialBeneficiaires={initialBeneficiaires}
+        initialPrices={initialPrices}
         allowedBeneficiaires={allowedBeneficiaires}
+        allowPriceEdit={allowPriceEdit}
         submitLabel="Enregistrer les modifications"
       />
     </div>

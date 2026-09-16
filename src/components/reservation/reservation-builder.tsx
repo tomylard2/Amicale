@@ -66,7 +66,9 @@ export function ReservationBuilder({
   initialQuantities,
   initialOptions,
   initialBeneficiaires,
+  initialPrices,
   allowedBeneficiaires,
+  allowPriceEdit = false,
   submitLabel = "Valider ma réservation",
 }: {
   dateDebut: string;
@@ -77,8 +79,12 @@ export function ReservationBuilder({
   initialQuantities?: Record<string, number>;
   initialOptions?: Record<string, string[]>;
   initialBeneficiaires?: Record<string, Beneficiaire>;
+  /** Prix par ligne pré-remplis (édition admin d'une réservation en attente). */
+  initialPrices?: Record<string, number>;
   /** Tarifs bénéficiaire autorisés pour le membre concerné par cette réservation. */
   allowedBeneficiaires: Beneficiaire[];
+  /** Autorise l'admin à modifier le prix de chaque ligne. */
+  allowPriceEdit?: boolean;
   submitLabel?: string;
 }) {
   const [state, formAction, pending] = useActionState(action, {});
@@ -91,6 +97,9 @@ export function ReservationBuilder({
   const [beneficiaires, setBeneficiaires] = useState<
     Record<string, Beneficiaire>
   >(initialBeneficiaires ?? {});
+  const [prices, setPrices] = useState<Record<string, number>>(
+    initialPrices ?? {},
+  );
 
   const disponibles = items.filter((i) => i.available > 0);
   const indisponibles = items.filter((i) => i.available === 0);
@@ -115,13 +124,22 @@ export function ReservationBuilder({
     return beneficiaires[item.id] ?? choices[0]?.value ?? BENEFICIAIRES.CHATEAUBOURG;
   };
 
-  const lineTotal = (item: BuilderItem): number => {
+  // Prix calculé automatiquement (avant éventuelle personnalisation admin).
+  const computedPrice = (item: BuilderItem): number => {
     const q = quantities[item.id] ?? 0;
     if (q === 0) return 0;
     if (item.tarifBeneficiaire) {
       return beneficiairePrice(item, beneficiaireOf(item));
     }
     return item.prixExponentiel ? item.prix * q : item.prix;
+  };
+
+  // Prix effectif d'une ligne : prix personnalisé (mode édition) ou calculé.
+  const lineTotal = (item: BuilderItem): number => {
+    const q = quantities[item.id] ?? 0;
+    if (q === 0) return 0;
+    if (allowPriceEdit && prices[item.id] != null) return prices[item.id];
+    return computedPrice(item);
   };
 
   const totalItems = Object.values(quantities).reduce((a, b) => a + b, 0);
@@ -290,6 +308,37 @@ export function ReservationBuilder({
                         );
                       })}
                     </div>
+                  </div>
+                )}
+
+                {/* Prix personnalisé par ligne (admin, réservation en attente) */}
+                {qty > 0 && allowPriceEdit && (
+                  <div className="mt-3 border-t border-border pt-3">
+                    <label
+                      className="block text-sm font-medium mb-1"
+                      htmlFor={`prix-${item.id}`}
+                    >
+                      Prix de cette ligne (€)
+                    </label>
+                    <input
+                      id={`prix-${item.id}`}
+                      type="number"
+                      min={0}
+                      step="0.01"
+                      name={`prix_${item.id}`}
+                      value={prices[item.id] ?? computedPrice(item)}
+                      onChange={(e) =>
+                        setPrices((prev) => ({
+                          ...prev,
+                          [item.id]: Number(e.target.value),
+                        }))
+                      }
+                      className="h-10 w-40 rounded-lg border border-input bg-card px-3 text-sm"
+                    />
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Prix calculé : {formatEuros(computedPrice(item))}. Modifiez
+                      pour appliquer un prix personnalisé.
+                    </p>
                   </div>
                 )}
               </Card>

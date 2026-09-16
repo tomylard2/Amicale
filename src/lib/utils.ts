@@ -49,8 +49,11 @@ export function beneficiairePrice(
 export function lineItemPrice(item: {
   quantite: number;
   beneficiaire?: string | null;
+  prixCustom?: number | null;
   equipment: PricedEquipment;
 }): number {
+  // Prix fixé manuellement par un admin : il prime sur tout le reste.
+  if (item.prixCustom != null) return item.prixCustom;
   if (item.equipment.tarifBeneficiaire) {
     return beneficiairePrice(item.equipment, item.beneficiaire);
   }
@@ -66,6 +69,7 @@ export function reservationTotalPrice(
   items: {
     quantite: number;
     beneficiaire?: string | null;
+    prixCustom?: number | null;
     equipment: PricedEquipment;
   }[],
 ): number {
