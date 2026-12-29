@@ -14,6 +14,7 @@ import {
 import { sendEmail, siteUrl } from "@/lib/email";
 import { formatDateLongue, formatEuros, reservationTotalPrice } from "@/lib/utils";
 import { createCheckout, getCheckout } from "@/lib/sumup";
+import { maybeMarkTerminee } from "@/lib/reservation-auto-statut";
 
 /**
  * Démarre un paiement en ligne pour une réservation : crée une session de
@@ -107,6 +108,7 @@ export async function syncPaiementStatus(reservationId: string) {
         paiementAt: new Date(),
       },
     });
+    await maybeMarkTerminee(reservationId);
     revalidatePath(`/espace/reservations/${reservationId}`);
     revalidatePath("/admin/reservations");
 
@@ -169,6 +171,7 @@ export async function marquerPaiementManuel(formData: FormData) {
       paiementAt: new Date(),
     },
   });
+  await maybeMarkTerminee(reservationId);
 
   revalidatePath(`/espace/reservations/${reservationId}`);
   revalidatePath("/admin/reservations");

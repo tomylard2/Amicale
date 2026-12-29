@@ -7,6 +7,7 @@ import { RESERVATION_STATUS, RETOUR_PROBLEME_AUTRE } from "@/lib/constants";
 import { sendEmail, siteUrl } from "@/lib/email";
 import { formatDateLongue } from "@/lib/utils";
 import { saveRetourPhoto } from "@/lib/upload";
+import { maybeMarkTerminee } from "@/lib/reservation-auto-statut";
 
 export type RetourState = {
   error?: string;
@@ -72,6 +73,7 @@ export async function signalerRetour(
       retourPhotoUrl: photoUrl,
     },
   });
+  await maybeMarkTerminee(reservationId);
 
   revalidatePath(`/espace/reservations/${reservationId}`);
   revalidatePath("/admin/reservations");
