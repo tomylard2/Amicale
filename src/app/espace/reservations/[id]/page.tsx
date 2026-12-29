@@ -9,6 +9,7 @@ import { StatusBadge } from "@/components/ui/badge";
 import { CancelReservationButton } from "@/components/reservation/cancel-reservation-button";
 import { RequestInvoiceButton } from "@/components/reservation/request-invoice-button";
 import { SignalerRetourForm } from "@/components/reservation/signaler-retour-form";
+import { MarquerRetourAdminButton } from "@/components/reservation/marquer-retour-admin-button";
 import { PayerEnLigneButton } from "@/components/reservation/payer-en-ligne-button";
 import { MarquerPaiementManuelForm } from "@/components/reservation/marquer-paiement-manuel-form";
 import {
@@ -107,11 +108,17 @@ export default async function ReservationDetailPage({
   );
 
   const retourProblemes = parseOptionsChoisies(reservation.retourProblemes);
-  const canSignalerRetour =
-    reservation.userId === session!.user.id &&
+  const retourPossible =
     !reservation.retourSignaleAt &&
     (reservation.statut === RESERVATION_STATUS.CONFIRMEE ||
       reservation.statut === RESERVATION_STATUS.TERMINEE);
+  // Le propriétaire (membre ou admin ayant réservé pour lui-même) a le
+  // formulaire détaillé (problèmes/commentaire/photo). Un admin consultant
+  // la réservation d'un AUTRE membre a juste un bouton rapide, sans ces
+  // options qui n'ont de sens que pour la personne ayant utilisé le matériel.
+  const canSignalerRetour = reservation.userId === session!.user.id && retourPossible;
+  const canSignalerRetourAdmin =
+    isAdmin && reservation.userId !== session!.user.id && retourPossible;
   const problemeChoices = Array.from(
     new Set(
       reservation.items.flatMap((it) =>
@@ -403,12 +410,17 @@ export default async function ReservationDetailPage({
           </CardContent>
         </Card>
       ) : (
-        canSignalerRetour && (
-          <SignalerRetourForm
-            reservationId={reservation.id}
-            problemes={problemeChoices}
-          />
-        )
+        <>
+          {canSignalerRetour && (
+            <SignalerRetourForm
+              reservationId={reservation.id}
+              problemes={problemeChoices}
+            />
+          )}
+          {canSignalerRetourAdmin && (
+            <MarquerRetourAdminButton reservationId={reservation.id} />
+          )}
+        </>
       )}
 
       <div className="border-t border-border pt-4 flex items-center gap-3 flex-wrap">

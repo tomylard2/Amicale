@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireApprovedUser } from "@/lib/auth-guards";
-import { RESERVATION_STATUS, RETOUR_PROBLEME_AUTRE } from "@/lib/constants";
+import { RESERVATION_STATUS, RETOUR_PROBLEME_AUTRE, ROLES } from "@/lib/constants";
 import { sendEmail, siteUrl } from "@/lib/email";
 import { formatDateLongue } from "@/lib/utils";
 import { saveRetourPhoto } from "@/lib/upload";
@@ -14,7 +14,13 @@ export type RetourState = {
   success?: boolean;
 };
 
-/** Signalement par le membre du retour du matériel (+ problème éventuel, photo). */
+/**
+ * Signalement du retour du matériel (+ problème éventuel, photo). Utilisable
+ * par le membre propriétaire de la réservation, ou par un admin pour
+ * n'importe quelle réservation (ex. retour constaté à l'accueil, sans que le
+ * membre passe par le site) — dans ce cas sans forcément remplir toutes les
+ * options (problemes/commentaire/photo peuvent rester vides).
+ */
 export async function signalerRetour(
   _prevState: RetourState,
   formData: FormData,
@@ -31,7 +37,8 @@ export async function signalerRetour(
     },
   });
   if (!reservation) return { error: "Réservation introuvable." };
-  if (reservation.userId !== session.user.id) {
+  const isAdmin = session.user.role === ROLES.ADMIN;
+  if (reservation.userId !== session.user.id && !isAdmin) {
     return { error: "Accès non autorisé." };
   }
   if (
@@ -78,7 +85,7 @@ export async function signalerRetour(
   revalidatePath(`/espace/reservations/${reservationId}`);
   revalidatePath("/admin/reservations");
 
-  if (process.env.GMAIL_USER) {
+  if (!isAdmin && process.env.GMAIL_USER) {
     await sendEmail({
       to: process.env.GMAIL_USER,
       subject:
@@ -96,4 +103,13 @@ export async function signalerRetour(
   }
 
   return { success: true };
+}
+
+/**
+ * Variante "bouton simple" de signalerRetour, pour un formulaire sans état
+ * (pas de message d'erreur/succès affiché, juste rafraîchissement de page) —
+ * utilisée par le bouton rapide admin.
+ */
+export async function signalerRetourRapide(formData: FormData): Promise<void> {
+  await signalerRetour({}, formData);
 }
