@@ -3,8 +3,14 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { requireApprovedUser } from "@/lib/auth-guards";
-import { PAIEMENT_STATUS, RESERVATION_STATUS, ROLES } from "@/lib/constants";
+import { requireAdmin, requireApprovedUser } from "@/lib/auth-guards";
+import {
+  PAIEMENT_METHODE,
+  PAIEMENT_STATUS,
+  RESERVATION_STATUS,
+  ROLES,
+  type PaiementMethode,
+} from "@/lib/constants";
 import { sendEmail, siteUrl } from "@/lib/email";
 import { formatDateLongue, formatEuros, reservationTotalPrice } from "@/lib/utils";
 import { createCheckout, getCheckout } from "@/lib/sumup";
@@ -64,6 +70,7 @@ export async function demarrerPaiementEnLigne(formData: FormData) {
     where: { id: reservationId },
     data: {
       paiementStatut: PAIEMENT_STATUS.EN_COURS,
+      paiementMethode: null,
       sumupCheckoutId: checkout.id,
     },
   });
@@ -95,6 +102,7 @@ export async function syncPaiementStatus(reservationId: string) {
       where: { id: reservationId },
       data: {
         paiementStatut: PAIEMENT_STATUS.PAYE,
+        paiementMethode: PAIEMENT_METHODE.EN_LIGNE,
         paiementMontant: checkout.amount,
         paiementAt: new Date(),
       },
@@ -129,4 +137,40 @@ export async function syncPaiementStatus(reservationId: string) {
     revalidatePath(`/espace/reservations/${reservationId}`);
   }
   // PENDING : rien à faire, on retentera au prochain appel.
+}
+
+/**
+ * Marque manuellement une réservation comme payée (chèque ou espèces),
+ * typiquement à l'accueil au moment du retrait. Admin uniquement.
+ */
+export async function marquerPaiementManuel(formData: FormData) {
+  await requireAdmin();
+  const reservationId = String(formData.get("reservationId") ?? "");
+  const methode = String(formData.get("methode") ?? "");
+  if (
+    !reservationId ||
+    (methode !== PAIEMENT_METHODE.CHEQUE && methode !== PAIEMENT_METHODE.ESPECES)
+  ) {
+    redirect("/admin/reservations");
+  }
+
+  const reservation = await prisma.reservation.findUnique({
+    where: { id: reservationId },
+    include: { items: { include: { equipment: true } } },
+  });
+  if (!reservation) redirect("/admin/reservations");
+
+  await prisma.reservation.update({
+    where: { id: reservationId },
+    data: {
+      paiementStatut: PAIEMENT_STATUS.PAYE,
+      paiementMethode: methode as PaiementMethode,
+      paiementMontant: reservationTotalPrice(reservation.items),
+      paiementAt: new Date(),
+    },
+  });
+
+  revalidatePath(`/espace/reservations/${reservationId}`);
+  revalidatePath("/admin/reservations");
+  redirect(`/espace/reservations/${reservationId}`);
 }

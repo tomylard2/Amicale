@@ -10,6 +10,7 @@ import { CancelReservationButton } from "@/components/reservation/cancel-reserva
 import { RequestInvoiceButton } from "@/components/reservation/request-invoice-button";
 import { SignalerRetourForm } from "@/components/reservation/signaler-retour-form";
 import { PayerEnLigneButton } from "@/components/reservation/payer-en-ligne-button";
+import { MarquerPaiementManuelForm } from "@/components/reservation/marquer-paiement-manuel-form";
 import {
   STATUS_LABELS,
   RESERVATION_STATUS,
@@ -18,9 +19,11 @@ import {
   INVOICE_STATUS,
   PAIEMENT_STATUS,
   PAIEMENT_STATUS_LABELS,
+  PAIEMENT_METHODE_LABELS,
   type ReservationStatus,
   type Beneficiaire,
   type PaiementStatus,
+  type PaiementMethode,
 } from "@/lib/constants";
 
 /** Lit les options choisies (JSON) d'une ligne de réservation. */
@@ -240,15 +243,33 @@ export default async function ReservationDetailPage({
               </span>
               {reservation.paiementStatut === PAIEMENT_STATUS.PAYE &&
                 reservation.paiementAt && (
-                  <> le {formatDateLongue(reservation.paiementAt)}</>
+                  <>
+                    {" "}
+                    le {formatDateLongue(reservation.paiementAt)}
+                    {reservation.paiementMethode && (
+                      <>
+                        {" "}
+                        (
+                        {
+                          PAIEMENT_METHODE_LABELS[
+                            reservation.paiementMethode as PaiementMethode
+                          ]
+                        }
+                        )
+                      </>
+                    )}
+                  </>
                 )}
             </p>
           </div>
 
           {reservation.statut !== RESERVATION_STATUS.ANNULEE &&
             reservation.paiementStatut !== PAIEMENT_STATUS.PAYE && (
-              <div className="border-t border-border pt-4">
+              <div className="border-t border-border pt-4 space-y-3">
                 <PayerEnLigneButton reservationId={reservation.id} />
+                {isAdmin && (
+                  <MarquerPaiementManuelForm reservationId={reservation.id} />
+                )}
               </div>
             )}
           {reservation.note && (

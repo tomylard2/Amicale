@@ -119,6 +119,9 @@ model Reservation {
   // tard (ex. au retrait). sumupCheckoutId est la dernière session de
   // paiement créée, utilisée pour vérifier le statut au retour/webhook.
   paiementStatut  String    @default("NON_PAYE") // NON_PAYE | EN_COURS | PAYE
+  // Comment le paiement a été effectué : EN_LIGNE (SumUp, auto) ou CHEQUE /
+  // ESPECES (saisi manuellement par un admin, ex. à l'accueil au retrait).
+  paiementMethode String?
   paiementMontant Float?
   paiementAt      DateTime?
   sumupCheckoutId String?

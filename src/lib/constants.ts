@@ -60,6 +60,22 @@ export const PAIEMENT_STATUS_LABELS: Record<PaiementStatus, string> = {
   PAYE: "Payée",
 };
 
+/** Comment un paiement a été effectué. */
+export const PAIEMENT_METHODE = {
+  EN_LIGNE: "EN_LIGNE",
+  CHEQUE: "CHEQUE",
+  ESPECES: "ESPECES",
+} as const;
+
+export type PaiementMethode =
+  (typeof PAIEMENT_METHODE)[keyof typeof PAIEMENT_METHODE];
+
+export const PAIEMENT_METHODE_LABELS: Record<PaiementMethode, string> = {
+  EN_LIGNE: "en ligne",
+  CHEQUE: "chèque",
+  ESPECES: "espèces",
+};
+
 /**
  * Catégories de bénéficiaire pour la tarification d'un matériel à
  * "tarif selon bénéficiaire" (ex : la structure).
