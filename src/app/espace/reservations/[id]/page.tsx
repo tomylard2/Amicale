@@ -96,6 +96,8 @@ export default async function ReservationDetailPage({
     0,
   );
   const prixTotal = reservationTotalPrice(reservation.items);
+  const showRecap =
+    nouvelle === "1" && reservation.paiementStatut !== PAIEMENT_STATUS.PAYE;
 
   const retourProblemes = parseOptionsChoisies(reservation.retourProblemes);
   const canSignalerRetour =
@@ -122,7 +124,7 @@ export default async function ReservationDetailPage({
         </Link>
       </div>
 
-      {nouvelle === "1" && reservation.paiementStatut !== PAIEMENT_STATUS.PAYE && (
+      {showRecap && (
         <Card className="border-primary/30 bg-primary/5">
           <CardContent className="space-y-4">
             <div>
@@ -304,7 +306,8 @@ export default async function ReservationDetailPage({
             </p>
           </div>
 
-          {reservation.statut !== RESERVATION_STATUS.ANNULEE &&
+          {!showRecap &&
+            reservation.statut !== RESERVATION_STATUS.ANNULEE &&
             reservation.paiementStatut !== PAIEMENT_STATUS.PAYE && (
               <div className="border-t border-border pt-4 space-y-3">
                 <PayerEnLigneButton reservationId={reservation.id} />
