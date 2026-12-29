@@ -98,6 +98,12 @@ export default async function ReservationDetailPage({
   const prixTotal = reservationTotalPrice(reservation.items);
   const showRecap =
     nouvelle === "1" && reservation.paiementStatut !== PAIEMENT_STATUS.PAYE;
+  // Le paiement en ligne ne s'affiche que si SumUp est configuré sur cet
+  // environnement (clé API + code marchand) : en prod tant que Tom n'a pas
+  // ajouté ses identifiants live, le bouton reste invisible plutôt que cassé.
+  const sumupConfigured = Boolean(
+    process.env.SUMUP_API_KEY && process.env.SUMUP_MERCHANT_CODE,
+  );
 
   const retourProblemes = parseOptionsChoisies(reservation.retourProblemes);
   const canSignalerRetour =
@@ -148,19 +154,21 @@ export default async function ReservationDetailPage({
                 </p>
               )}
             </div>
-            <div>
-              <p className="text-sm font-medium mb-2">
-                Comment souhaitez-vous régler le prix de la location ?
-              </p>
-              <div className="flex items-center gap-3 flex-wrap">
-                <PayerEnLigneButton reservationId={reservation.id} />
-                <Button asChild variant="outline">
-                  <Link href={`/espace/reservations/${reservation.id}`}>
-                    Payer à la réception
-                  </Link>
-                </Button>
+            {sumupConfigured && (
+              <div>
+                <p className="text-sm font-medium mb-2">
+                  Comment souhaitez-vous régler le prix de la location ?
+                </p>
+                <div className="flex items-center gap-3 flex-wrap">
+                  <PayerEnLigneButton reservationId={reservation.id} />
+                  <Button asChild variant="outline">
+                    <Link href={`/espace/reservations/${reservation.id}`}>
+                      Payer à la réception
+                    </Link>
+                  </Button>
+                </div>
               </div>
-            </div>
+            )}
           </CardContent>
         </Card>
       )}
@@ -308,9 +316,12 @@ export default async function ReservationDetailPage({
 
           {!showRecap &&
             reservation.statut !== RESERVATION_STATUS.ANNULEE &&
-            reservation.paiementStatut !== PAIEMENT_STATUS.PAYE && (
+            reservation.paiementStatut !== PAIEMENT_STATUS.PAYE &&
+            (sumupConfigured || isAdmin) && (
               <div className="border-t border-border pt-4 space-y-3">
-                <PayerEnLigneButton reservationId={reservation.id} />
+                {sumupConfigured && (
+                  <PayerEnLigneButton reservationId={reservation.id} />
+                )}
                 {isAdmin && (
                   <MarquerPaiementManuelForm reservationId={reservation.id} />
                 )}
