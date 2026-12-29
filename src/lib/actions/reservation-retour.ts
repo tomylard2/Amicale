@@ -1,0 +1,88 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { prisma } from "@/lib/prisma";
+import { requireApprovedUser } from "@/lib/auth-guards";
+import { RESERVATION_STATUS, RETOUR_PROBLEME_ORDER, RETOUR_PROBLEME_LABELS } from "@/lib/constants";
+import { sendEmail, siteUrl } from "@/lib/email";
+import { formatDateLongue } from "@/lib/utils";
+import { saveRetourPhoto } from "@/lib/upload";
+
+export type RetourState = {
+  error?: string;
+  success?: boolean;
+};
+
+/** Signalement par le membre du retour du matériel (+ problème éventuel, photo). */
+export async function signalerRetour(
+  _prevState: RetourState,
+  formData: FormData,
+): Promise<RetourState> {
+  const session = await requireApprovedUser();
+  const reservationId = String(formData.get("reservationId") ?? "");
+  if (!reservationId) return { error: "Réservation introuvable." };
+
+  const reservation = await prisma.reservation.findUnique({
+    where: { id: reservationId },
+    include: { user: true },
+  });
+  if (!reservation) return { error: "Réservation introuvable." };
+  if (reservation.userId !== session.user.id) {
+    return { error: "Accès non autorisé." };
+  }
+  if (
+    reservation.statut !== RESERVATION_STATUS.CONFIRMEE &&
+    reservation.statut !== RESERVATION_STATUS.TERMINEE
+  ) {
+    return { error: "Cette réservation n'est pas confirmée." };
+  }
+  if (reservation.retourSignaleAt) {
+    return { error: "Le retour a déjà été signalé pour cette réservation." };
+  }
+
+  const problemes = RETOUR_PROBLEME_ORDER.filter((p) =>
+    formData.getAll("problemes").map(String).includes(p),
+  );
+  const commentaire = String(formData.get("commentaire") ?? "").trim();
+
+  let photoUrl: string | null = null;
+  const photo = formData.get("photo");
+  if (photo instanceof File && photo.size > 0) {
+    const result = await saveRetourPhoto(photo);
+    if (!result.ok) return { error: result.error };
+    photoUrl = result.url;
+  }
+
+  await prisma.reservation.update({
+    where: { id: reservationId },
+    data: {
+      retourSignaleAt: new Date(),
+      retourProblemes: problemes.length > 0 ? JSON.stringify(problemes) : null,
+      retourCommentaire: commentaire || null,
+      retourPhotoUrl: photoUrl,
+    },
+  });
+
+  revalidatePath(`/espace/reservations/${reservationId}`);
+  revalidatePath("/admin/reservations");
+
+  if (process.env.GMAIL_USER) {
+    const problemesLabels = problemes.map((p) => RETOUR_PROBLEME_LABELS[p]);
+    await sendEmail({
+      to: process.env.GMAIL_USER,
+      subject:
+        problemesLabels.length > 0
+          ? "Retour de matériel signalé — avec problème(s)"
+          : "Retour de matériel signalé",
+      html: `
+        <p>${reservation.user.prenom} ${reservation.user.nom} a signalé le retour du matériel pour sa réservation du ${formatDateLongue(reservation.dateDebut)} au ${formatDateLongue(reservation.dateFin)}.</p>
+        ${problemesLabels.length > 0 ? `<p>Problème(s) signalé(s) : ${problemesLabels.join(", ")}</p>` : "<p>Aucun problème signalé.</p>"}
+        ${commentaire ? `<p>Commentaire : ${commentaire}</p>` : ""}
+        ${photoUrl ? `<p><a href="${siteUrl()}${photoUrl}">Voir la photo</a></p>` : ""}
+        <p><a href="${siteUrl()}/espace/reservations/${reservationId}">Voir la réservation</a></p>
+      `,
+    });
+  }
+
+  return { success: true };
+}

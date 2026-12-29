@@ -92,6 +92,14 @@ model Reservation {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  // Retour du matériel signalé par le membre : date du signalement,
+  // problèmes cochés (JSON : tableau de codes, voir RETOUR_PROBLEMES),
+  // commentaire libre et photo, tous facultatifs.
+  retourSignaleAt   DateTime?
+  retourProblemes   String?
+  retourCommentaire String?
+  retourPhotoUrl    String?
+
   items    ReservationItem[]
   invoices Invoice[]
 

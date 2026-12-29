@@ -8,14 +8,17 @@ import { Card, CardContent } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/badge";
 import { CancelReservationButton } from "@/components/reservation/cancel-reservation-button";
 import { RequestInvoiceButton } from "@/components/reservation/request-invoice-button";
+import { SignalerRetourForm } from "@/components/reservation/signaler-retour-form";
 import {
   STATUS_LABELS,
   RESERVATION_STATUS,
   ROLES,
   BENEFICIAIRE_LABELS,
   INVOICE_STATUS,
+  RETOUR_PROBLEME_LABELS,
   type ReservationStatus,
   type Beneficiaire,
+  type RetourProbleme,
 } from "@/lib/constants";
 
 /** Lit les options choisies (JSON) d'une ligne de réservation. */
@@ -68,16 +71,29 @@ export default async function ReservationDetailPage({
     : null;
 
   const today = parseDateInput(todayInput());
-  const modifiable =
-    reservation.statut !== RESERVATION_STATUS.ANNULEE &&
-    reservation.statut !== RESERVATION_STATUS.TERMINEE &&
-    reservation.dateDebut >= today;
+  // Un admin peut modifier (notamment le prix) tant que la réservation n'est
+  // pas annulée, y compris une fois confirmée ou terminée. Un membre ne peut
+  // modifier que tant que ce n'est pas commencé/terminé/annulé.
+  const modifiable = isAdmin
+    ? reservation.statut !== RESERVATION_STATUS.ANNULEE
+    : reservation.statut !== RESERVATION_STATUS.ANNULEE &&
+      reservation.statut !== RESERVATION_STATUS.TERMINEE &&
+      reservation.dateDebut >= today;
 
   const cautionTotale = reservation.items.reduce(
     (sum, it) => sum + it.quantite * (it.equipment.caution ?? 0),
     0,
   );
   const prixTotal = reservationTotalPrice(reservation.items);
+
+  const retourProblemes = parseOptionsChoisies(
+    reservation.retourProblemes,
+  ) as RetourProbleme[];
+  const canSignalerRetour =
+    !isAdmin &&
+    !reservation.retourSignaleAt &&
+    (reservation.statut === RESERVATION_STATUS.CONFIRMEE ||
+      reservation.statut === RESERVATION_STATUS.TERMINEE);
 
   return (
     <div className="space-y-6 max-w-2xl">
@@ -191,7 +207,9 @@ export default async function ReservationDetailPage({
               Modifier
             </Link>
           </Button>
-          <CancelReservationButton id={reservation.id} />
+          {reservation.statut !== RESERVATION_STATUS.TERMINEE && (
+            <CancelReservationButton id={reservation.id} />
+          )}
         </div>
       ) : (
         <p className="text-sm text-muted-foreground">
@@ -199,6 +217,53 @@ export default async function ReservationDetailPage({
             ? "Cette réservation a été annulée."
             : "Cette réservation ne peut plus être modifiée (déjà commencée ou terminée)."}
         </p>
+      )}
+
+      {reservation.retourSignaleAt ? (
+        <Card>
+          <CardContent className="space-y-1 p-4">
+            <h2 className="text-sm font-semibold">Retour du matériel</h2>
+            <p className="text-sm text-muted-foreground">
+              Signalé le {formatDateLongue(reservation.retourSignaleAt)}
+            </p>
+            {retourProblemes.length > 0 ? (
+              <p className="text-sm">
+                Problème(s) signalé(s) :{" "}
+                {retourProblemes
+                  .map((p) => RETOUR_PROBLEME_LABELS[p] ?? p)
+                  .join(", ")}
+              </p>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                Aucun problème signalé.
+              </p>
+            )}
+            {reservation.retourCommentaire && (
+              <p className="text-sm text-muted-foreground italic">
+                « {reservation.retourCommentaire} »
+              </p>
+            )}
+            {reservation.retourPhotoUrl && (
+              <a
+                href={reservation.retourPhotoUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-block mt-1"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={reservation.retourPhotoUrl}
+                  alt="Photo du retour de matériel"
+                  className="h-24 w-24 rounded-lg object-cover border border-border"
+                />
+              </a>
+            )}
+          </CardContent>
+        </Card>
+      ) : (
+        canSignalerRetour && (
+          <SignalerRetourForm reservationId={reservation.id} />
+        )
       )}
 
       <div className="border-t border-border pt-4 flex items-center gap-3 flex-wrap">

@@ -15,7 +15,7 @@ import {
   type MemberCategory,
 } from "@/lib/constants";
 import { sendEmail, siteUrl } from "@/lib/email";
-import { formatDateLongue, lineItemPrice } from "@/lib/utils";
+import { formatDateLongue, formatEuros, lineItemPrice, reservationTotalPrice } from "@/lib/utils";
 
 export type ReservationState = {
   error?: string;
@@ -237,7 +237,10 @@ export async function updateReservation(
 
   const existing = await prisma.reservation.findUnique({
     where: { id },
-    include: { user: { select: { categorie: true } } },
+    include: {
+      user: true,
+      items: { include: { equipment: true } },
+    },
   });
   if (!existing) return { error: "Réservation introuvable." };
 
@@ -267,7 +270,9 @@ export async function updateReservation(
       error: "Cette réservation a déjà commencé et ne peut plus être modifiée.",
     };
   }
-  if (dateDebut < today) {
+  // Un admin peut modifier une réservation déjà passée (ex : ajuster le prix
+  // après coup), donc sans dates dans le futur.
+  if (!isAdmin && dateDebut < today) {
     return { error: "La date de début ne peut pas être dans le passé." };
   }
 
@@ -281,10 +286,12 @@ export async function updateReservation(
       (existing.user.categorie as MemberCategory) ?? "CHATEAUBOURG"
     ];
 
-  // Seul un admin peut ajuster les prix, et uniquement tant que la réservation
-  // est en attente de validation.
+  // Seul un admin peut ajuster les prix (y compris une fois la réservation
+  // confirmée ou terminée, par ex. suite à un problème constaté au retour).
   const allowPriceEdit =
-    isAdmin && existing.statut === RESERVATION_STATUS.EN_ATTENTE;
+    isAdmin && existing.statut !== RESERVATION_STATUS.ANNULEE;
+
+  const prixAvant = reservationTotalPrice(existing.items);
 
   try {
     await prisma.$transaction(async (tx) => {
@@ -325,6 +332,33 @@ export async function updateReservation(
 
   revalidatePath("/espace/reservations");
   revalidatePath(`/espace/reservations/${id}`);
+
+  // Si un admin modifie le prix d'une réservation déjà confirmée (ou
+  // terminée), on prévient le membre par e-mail du nouveau montant.
+  if (
+    isAdmin &&
+    (existing.statut === RESERVATION_STATUS.CONFIRMEE ||
+      existing.statut === RESERVATION_STATUS.TERMINEE)
+  ) {
+    const updated = await prisma.reservation.findUnique({
+      where: { id },
+      include: { items: { include: { equipment: true } } },
+    });
+    const prixApres = updated ? reservationTotalPrice(updated.items) : prixAvant;
+    if (Math.round(prixApres * 100) !== Math.round(prixAvant * 100)) {
+      await sendEmail({
+        to: existing.user.email,
+        subject: "Le prix de votre réservation a été mis à jour",
+        html: `
+          <p>Bonjour ${existing.user.prenom},</p>
+          <p>Le prix de votre réservation du ${formatDateLongue(existing.dateDebut)} au ${formatDateLongue(existing.dateFin)} a été mis à jour par un administrateur.</p>
+          <p>Ancien montant : ${formatEuros(prixAvant)}<br>Nouveau montant : ${formatEuros(prixApres)}</p>
+          <p><a href="${siteUrl()}/espace/reservations/${id}">Voir ma réservation</a></p>
+        `,
+      });
+    }
+  }
+
   redirect(`/espace/reservations/${id}?updated=1`);
 }
 

@@ -55,3 +55,37 @@ export async function deleteEquipmentImage(url: string | null): Promise<void> {
     // Fichier déjà absent : on ignore.
   }
 }
+
+// Dossier de stockage des photos jointes au signalement de retour de
+// matériel (ex : vaisselle sale, verre cassé). Même contraintes que les
+// photos de matériel.
+const RETOUR_UPLOAD_DIR = path.join(process.cwd(), "public", "uploads", "retours");
+const RETOUR_PUBLIC_PREFIX = "/uploads/retours";
+
+/** Enregistre la photo d'un retour de matériel et renvoie son chemin public. */
+export async function saveRetourPhoto(file: File): Promise<UploadResult> {
+  if (!file || file.size === 0) {
+    return { ok: false, error: "Aucun fichier fourni." };
+  }
+  if (file.size > MAX_SIZE) {
+    return { ok: false, error: "L'image ne doit pas dépasser 5 Mo." };
+  }
+  if (!ALLOWED_TYPES.includes(file.type)) {
+    return {
+      ok: false,
+      error: "Format non supporté (JPEG, PNG, WebP ou GIF uniquement).",
+    };
+  }
+
+  const buffer = Buffer.from(await file.arrayBuffer());
+  const ext =
+    { "image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "image/gif": ".gif" }[
+      file.type
+    ] ?? ".jpg";
+  const filename = `${randomUUID()}${ext}`;
+
+  await mkdir(RETOUR_UPLOAD_DIR, { recursive: true });
+  await writeFile(path.join(RETOUR_UPLOAD_DIR, filename), buffer);
+
+  return { ok: true, url: `${RETOUR_PUBLIC_PREFIX}/${filename}` };
+}

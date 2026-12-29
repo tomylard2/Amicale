@@ -59,10 +59,13 @@ export default async function ModifierReservationPage({
   if (reservation.userId !== session!.user.id && !isAdmin) notFound();
 
   const today = parseDateInput(todayInput());
-  const modifiable =
-    reservation.statut !== RESERVATION_STATUS.ANNULEE &&
-    reservation.statut !== RESERVATION_STATUS.TERMINEE &&
-    (isAdmin || reservation.dateDebut >= today);
+  // Un admin peut modifier (notamment le prix) tant que la réservation n'est
+  // pas annulée, y compris une fois confirmée ou terminée.
+  const modifiable = isAdmin
+    ? reservation.statut !== RESERVATION_STATUS.ANNULEE
+    : reservation.statut !== RESERVATION_STATUS.ANNULEE &&
+      reservation.statut !== RESERVATION_STATUS.TERMINEE &&
+      reservation.dateDebut >= today;
   if (!modifiable) redirect(`/espace/reservations/${id}`);
 
   // Dates : override par l'URL si l'utilisateur en choisit d'autres,
@@ -97,10 +100,10 @@ export default async function ModifierReservationPage({
     prixAutreAssociation: a.equipment.prixAutreAssociation,
   }));
 
-  // Seul un admin peut ajuster les prix, et uniquement sur une réservation
-  // encore en attente de validation.
+  // Seul un admin peut ajuster les prix (y compris une fois la réservation
+  // confirmée ou terminée, par ex. suite à un problème constaté au retour).
   const allowPriceEdit =
-    isAdmin && reservation.statut === RESERVATION_STATUS.EN_ATTENTE;
+    isAdmin && reservation.statut !== RESERVATION_STATUS.ANNULEE;
 
   const initialQuantities: Record<string, number> = {};
   const initialOptions: Record<string, string[]> = {};
