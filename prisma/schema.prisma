@@ -115,6 +115,14 @@ model Reservation {
   retourCommentaire String?
   retourPhotoUrl    String?
 
+  // Paiement en ligne (SumUp) : le membre peut payer tout de suite ou plus
+  // tard (ex. au retrait). sumupCheckoutId est la dernière session de
+  // paiement créée, utilisée pour vérifier le statut au retour/webhook.
+  paiementStatut  String    @default("NON_PAYE") // NON_PAYE | EN_COURS | PAYE
+  paiementMontant Float?
+  paiementAt      DateTime?
+  sumupCheckoutId String?
+
   items    ReservationItem[]
   invoices Invoice[]
 

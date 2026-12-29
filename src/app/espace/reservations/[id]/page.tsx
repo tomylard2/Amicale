@@ -9,14 +9,18 @@ import { StatusBadge } from "@/components/ui/badge";
 import { CancelReservationButton } from "@/components/reservation/cancel-reservation-button";
 import { RequestInvoiceButton } from "@/components/reservation/request-invoice-button";
 import { SignalerRetourForm } from "@/components/reservation/signaler-retour-form";
+import { PayerEnLigneButton } from "@/components/reservation/payer-en-ligne-button";
 import {
   STATUS_LABELS,
   RESERVATION_STATUS,
   ROLES,
   BENEFICIAIRE_LABELS,
   INVOICE_STATUS,
+  PAIEMENT_STATUS,
+  PAIEMENT_STATUS_LABELS,
   type ReservationStatus,
   type Beneficiaire,
+  type PaiementStatus,
 } from "@/lib/constants";
 
 /** Lit les options choisies (JSON) d'une ligne de réservation. */
@@ -46,10 +50,10 @@ export default async function ReservationDetailPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ updated?: string }>;
+  searchParams: Promise<{ updated?: string; paiement?: string }>;
 }) {
   const { id } = await params;
-  const { updated } = await searchParams;
+  const { updated, paiement } = await searchParams;
   const session = await auth();
 
   const reservation = await prisma.reservation.findUnique({
@@ -118,6 +122,24 @@ export default async function ReservationDetailPage({
       {updated && (
         <p className="rounded-lg bg-green-50 border border-green-200 text-green-800 text-sm px-4 py-3">
           ✅ Votre réservation a été mise à jour.
+        </p>
+      )}
+
+      {paiement === "succes" && (
+        <p className="rounded-lg bg-green-50 border border-green-200 text-green-800 text-sm px-4 py-3">
+          ✅ Paiement reçu, merci !
+        </p>
+      )}
+      {paiement === "attente" && (
+        <p className="rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-sm px-4 py-3">
+          ⏳ Paiement non confirmé (annulé ou en cours de traitement). Vous
+          pouvez réessayer ci-dessous si besoin.
+        </p>
+      )}
+      {paiement === "erreur" && (
+        <p className="rounded-lg bg-red-50 border border-red-200 text-red-800 text-sm px-4 py-3">
+          ❌ Le paiement en ligne n&apos;a pas pu être lancé. Réessayez dans
+          quelques instants.
         </p>
       )}
 
@@ -197,10 +219,38 @@ export default async function ReservationDetailPage({
             </p>
             {cautionTotale > 0 && (
               <p className="text-sm text-muted-foreground">
-                Caution totale : {formatEuros(cautionTotale)}
+                Caution totale : {formatEuros(cautionTotale)} (à régler sur
+                place)
               </p>
             )}
+            <p className="text-sm text-muted-foreground">
+              Paiement :{" "}
+              <span
+                className={
+                  reservation.paiementStatut === PAIEMENT_STATUS.PAYE
+                    ? "text-success font-medium"
+                    : undefined
+                }
+              >
+                {
+                  PAIEMENT_STATUS_LABELS[
+                    reservation.paiementStatut as PaiementStatus
+                  ]
+                }
+              </span>
+              {reservation.paiementStatut === PAIEMENT_STATUS.PAYE &&
+                reservation.paiementAt && (
+                  <> le {formatDateLongue(reservation.paiementAt)}</>
+                )}
+            </p>
           </div>
+
+          {reservation.statut !== RESERVATION_STATUS.ANNULEE &&
+            reservation.paiementStatut !== PAIEMENT_STATUS.PAYE && (
+              <div className="border-t border-border pt-4">
+                <PayerEnLigneButton reservationId={reservation.id} />
+              </div>
+            )}
           {reservation.note && (
             <p className="text-sm text-muted-foreground italic border-t border-border pt-4">
               « {reservation.note} »

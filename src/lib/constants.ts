@@ -44,6 +44,22 @@ export const STATUS_LABELS: Record<ReservationStatus, string> = {
   TERMINEE: "Terminée",
 };
 
+/** Statuts de paiement en ligne (SumUp) d'une réservation */
+export const PAIEMENT_STATUS = {
+  NON_PAYE: "NON_PAYE",
+  EN_COURS: "EN_COURS",
+  PAYE: "PAYE",
+} as const;
+
+export type PaiementStatus =
+  (typeof PAIEMENT_STATUS)[keyof typeof PAIEMENT_STATUS];
+
+export const PAIEMENT_STATUS_LABELS: Record<PaiementStatus, string> = {
+  NON_PAYE: "Non payée",
+  EN_COURS: "Paiement en cours",
+  PAYE: "Payée",
+};
+
 /**
  * Catégories de bénéficiaire pour la tarification d'un matériel à
  * "tarif selon bénéficiaire" (ex : la structure).
