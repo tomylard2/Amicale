@@ -67,6 +67,7 @@ export default async function ReservationDetailPage({
           equipment: { include: { problemes: { orderBy: { ordre: "asc" } } } },
         },
       },
+      confirmePar: { select: { nom: true, prenom: true } },
     },
   });
   if (!reservation) notFound();
@@ -207,10 +208,19 @@ export default async function ReservationDetailPage({
                 {formatDateLongue(reservation.dateFin)}
               </p>
             </div>
-            <StatusBadge
-              status={reservation.statut as ReservationStatus}
-              label={STATUS_LABELS[reservation.statut as ReservationStatus]}
-            />
+            <div className="text-right">
+              <StatusBadge
+                status={reservation.statut as ReservationStatus}
+                label={STATUS_LABELS[reservation.statut as ReservationStatus]}
+              />
+              {isAdmin && reservation.confirmePar && reservation.confirmeAt && (
+                <p className="text-xs text-muted-foreground mt-1">
+                  Confirmée par {reservation.confirmePar.prenom}{" "}
+                  {reservation.confirmePar.nom} le{" "}
+                  {formatDateLongue(reservation.confirmeAt)}
+                </p>
+              )}
+            </div>
           </div>
 
           <div className="border-t border-border pt-4">

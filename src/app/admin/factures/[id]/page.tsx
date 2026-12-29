@@ -20,7 +20,11 @@ export default async function FactureDetailPage({
   const { id } = await params;
   const invoice = await prisma.invoice.findUnique({
     where: { id },
-    include: { items: true },
+    include: {
+      items: true,
+      creePar: { select: { nom: true, prenom: true } },
+      validePar: { select: { nom: true, prenom: true } },
+    },
   });
   if (!invoice) notFound();
 
@@ -46,6 +50,13 @@ export default async function FactureDetailPage({
           {invoice.statut === INVOICE_STATUS.EN_ATTENTE_VALIDATION && (
             <p className="text-sm text-amber-800 mt-1">
               Demandée par le membre — vérifiez les montants avant d&apos;envoyer.
+            </p>
+          )}
+          {invoice.creePar && (
+            <p className="text-xs text-muted-foreground mt-1">
+              Créée par {invoice.creePar.prenom} {invoice.creePar.nom}
+              {invoice.validePar &&
+                ` · validée/envoyée par ${invoice.validePar.prenom} ${invoice.validePar.nom}`}
             </p>
           )}
         </div>

@@ -132,6 +132,7 @@ export default async function AdminReservationsPage({
       include: {
         user: true,
         items: { include: { equipment: true } },
+        confirmePar: { select: { nom: true, prenom: true } },
       },
       orderBy: { dateDebut: "desc" },
     }),
@@ -424,10 +425,17 @@ export default async function AdminReservationsPage({
                         </p>
                       )}
                     </div>
-                    <StatusBadge
-                      status={r.statut as ReservationStatus}
-                      label={STATUS_LABELS[r.statut as ReservationStatus]}
-                    />
+                    <div className="text-right">
+                      <StatusBadge
+                        status={r.statut as ReservationStatus}
+                        label={STATUS_LABELS[r.statut as ReservationStatus]}
+                      />
+                      {r.confirmePar && (
+                        <p className="text-xs text-muted-foreground mt-1">
+                          Par {r.confirmePar.prenom} {r.confirmePar.nom}
+                        </p>
+                      )}
+                    </div>
                   </div>
 
                   <div className="mt-4 flex items-center gap-4 flex-wrap">

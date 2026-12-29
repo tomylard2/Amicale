@@ -33,8 +33,11 @@ model User {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  reservations Reservation[]
-  resetTokens  PasswordResetToken[]
+  reservations           Reservation[]
+  reservationsConfirmees Reservation[] @relation("ReservationConfirmePar")
+  invoicesCreees         Invoice[]     @relation("InvoiceCreePar")
+  invoicesValidees       Invoice[]     @relation("InvoiceValidePar")
+  resetTokens            PasswordResetToken[]
 
   @@index([email])
 }
@@ -107,6 +110,11 @@ model Reservation {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  // Admin ayant confirmé (accepté) la réservation, pour la traçabilité.
+  confirmeParId String?
+  confirmePar   User?     @relation("ReservationConfirmePar", fields: [confirmeParId], references: [id], onDelete: SetNull)
+  confirmeAt    DateTime?
+
   // Retour du matériel signalé par le membre : date du signalement,
   // problèmes cochés (JSON : tableau de codes, voir RETOUR_PROBLEMES),
   // commentaire libre et photo, tous facultatifs.
@@ -132,6 +140,7 @@ model Reservation {
   @@index([userId])
   @@index([dateDebut, dateFin])
   @@index([statut])
+  @@index([confirmeParId])
 }
 
 /// Ligne de réservation : quel matériel, en quelle quantité
@@ -189,9 +198,18 @@ model Invoice {
   sentAt        DateTime? // dernier envoi par e-mail
   createdAt     DateTime  @default(now())
 
+  // Traçabilité : admin ayant créé la facture, et admin ayant validé/envoyé
+  // (utile surtout pour une facture initialement demandée par un membre).
+  creeParId   String?
+  creePar     User?    @relation("InvoiceCreePar", fields: [creeParId], references: [id], onDelete: SetNull)
+  valideParId String?
+  validePar   User?    @relation("InvoiceValidePar", fields: [valideParId], references: [id], onDelete: SetNull)
+
   items InvoiceItem[]
 
   @@index([reservationId])
+  @@index([creeParId])
+  @@index([valideParId])
 }
 
 /// Ligne de facture : description libre + montant saisi manuellement

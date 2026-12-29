@@ -33,7 +33,7 @@ export async function createInvoice(
   _prevState: InvoiceFormState,
   formData: FormData,
 ): Promise<InvoiceFormState> {
-  await requireAdmin();
+  const session = await requireAdmin();
 
   let items: unknown = [];
   try {
@@ -66,6 +66,7 @@ export async function createInvoice(
       clientAdresse: parsed.data.clientAdresse || null,
       notes: parsed.data.notes || null,
       caution: parsed.data.caution ?? null,
+      creeParId: session.user.id,
       items: {
         create: parsed.data.items.map((it) => ({
           description: it.description,
@@ -220,7 +221,7 @@ export async function sendInvoiceEmail(
   _prevState: SendInvoiceState,
   formData: FormData,
 ): Promise<SendInvoiceState> {
-  await requireAdmin();
+  const session = await requireAdmin();
   const id = String(formData.get("id") ?? "");
 
   const invoice = await prisma.invoice.findUnique({
@@ -261,7 +262,11 @@ export async function sendInvoiceEmail(
 
   await prisma.invoice.update({
     where: { id },
-    data: { sentAt: new Date(), statut: INVOICE_STATUS.VALIDEE },
+    data: {
+      sentAt: new Date(),
+      statut: INVOICE_STATUS.VALIDEE,
+      valideParId: session.user.id,
+    },
   });
   revalidatePath(`/admin/factures/${id}`);
   return { success: true };

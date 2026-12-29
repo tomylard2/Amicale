@@ -10,7 +10,7 @@ import { generateVoucherPdf } from "@/lib/pdf/generate-voucher-pdf";
 
 /** Confirme (accepte) une réservation en attente. */
 export async function confirmReservation(formData: FormData): Promise<void> {
-  await requireAdmin();
+  const session = await requireAdmin();
   const id = String(formData.get("id") ?? "");
   if (!id) return;
 
@@ -23,7 +23,11 @@ export async function confirmReservation(formData: FormData): Promise<void> {
 
   await prisma.reservation.update({
     where: { id },
-    data: { statut: RESERVATION_STATUS.CONFIRMEE },
+    data: {
+      statut: RESERVATION_STATUS.CONFIRMEE,
+      confirmeParId: session.user.id,
+      confirmeAt: new Date(),
+    },
   });
   revalidatePath("/admin/reservations");
   revalidatePath(`/espace/reservations/${id}`);
