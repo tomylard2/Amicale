@@ -17,7 +17,10 @@ export default async function ModifierMaterielPage({
   const { id } = await params;
   const equipment = await prisma.equipment.findUnique({
     where: { id },
-    include: { options: { orderBy: { ordre: "asc" } } },
+    include: {
+      options: { orderBy: { ordre: "asc" } },
+      problemes: { orderBy: { ordre: "asc" } },
+    },
   });
   if (!equipment) notFound();
 
@@ -45,6 +48,7 @@ export default async function ModifierMaterielPage({
           prixExponentiel: equipment.prixExponentiel,
           photoUrl: equipment.photoUrl,
           options: equipment.options.map((o) => o.label),
+          problemes: equipment.problemes.map((p) => p.label),
           tarifBeneficiaire: equipment.tarifBeneficiaire,
           prixAmicaleChateaubourg: equipment.prixAmicaleChateaubourg,
           prixAutreAmicale: equipment.prixAutreAmicale,

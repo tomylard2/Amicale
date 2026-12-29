@@ -39,6 +39,14 @@ function parseOptions(formData: FormData): string[] {
     .filter((v) => v.length > 0);
 }
 
+/** Extrait les problèmes signalables au retour (libellés non vides) du formulaire. */
+function parseProblemes(formData: FormData): string[] {
+  return formData
+    .getAll("problemes")
+    .map((v) => String(v).trim())
+    .filter((v) => v.length > 0);
+}
+
 /** Extrait les champs "tarif selon bénéficiaire". */
 function parseBeneficiaire(formData: FormData) {
   const tarifBeneficiaire = formData.get("tarifBeneficiaire") === "on";
@@ -71,6 +79,7 @@ export async function createEquipment(
   const prixExponentiel = formData.get("prixExponentiel") === "on";
   const beneficiaire = parseBeneficiaire(formData);
   const options = parseOptions(formData);
+  const problemes = parseProblemes(formData);
 
   if (beneficiaire.tarifBeneficiaire && beneficiaire.prixAmicaleChateaubourg == null) {
     return {
@@ -104,6 +113,9 @@ export async function createEquipment(
       options: {
         create: options.map((label, i) => ({ label, ordre: i })),
       },
+      problemes: {
+        create: problemes.map((label, i) => ({ label, ordre: i })),
+      },
     },
   });
 
@@ -132,6 +144,7 @@ export async function updateEquipment(
   const prixExponentiel = formData.get("prixExponentiel") === "on";
   const beneficiaire = parseBeneficiaire(formData);
   const options = parseOptions(formData);
+  const problemes = parseProblemes(formData);
 
   if (beneficiaire.tarifBeneficiaire && beneficiaire.prixAmicaleChateaubourg == null) {
     return {
@@ -168,6 +181,11 @@ export async function updateEquipment(
       options: {
         deleteMany: {},
         create: options.map((label, i) => ({ label, ordre: i })),
+      },
+      // On remplace la liste de problèmes signalables par la nouvelle.
+      problemes: {
+        deleteMany: {},
+        create: problemes.map((label, i) => ({ label, ordre: i })),
       },
     },
   });

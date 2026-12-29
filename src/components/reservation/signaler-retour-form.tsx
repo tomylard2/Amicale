@@ -4,10 +4,18 @@ import { useActionState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { signalerRetour } from "@/lib/actions/reservation-retour";
-import { RETOUR_PROBLEME_ORDER, RETOUR_PROBLEME_LABELS } from "@/lib/constants";
+import { RETOUR_PROBLEME_AUTRE } from "@/lib/constants";
 
-export function SignalerRetourForm({ reservationId }: { reservationId: string }) {
+export function SignalerRetourForm({
+  reservationId,
+  problemes,
+}: {
+  reservationId: string;
+  /** Problèmes proposés, propres au matériel effectivement réservé. */
+  problemes: string[];
+}) {
   const [state, formAction, pending] = useActionState(signalerRetour, {});
+  const choices = [...problemes, RETOUR_PROBLEME_AUTRE];
 
   if (state.success) {
     return (
@@ -28,10 +36,10 @@ export function SignalerRetourForm({ reservationId }: { reservationId: string })
             <p className="text-sm font-medium">
               Un problème à signaler ? (facultatif)
             </p>
-            {RETOUR_PROBLEME_ORDER.map((p) => (
+            {choices.map((p) => (
               <label key={p} className="flex items-center gap-2 text-sm">
                 <input type="checkbox" name="problemes" value={p} />
-                {RETOUR_PROBLEME_LABELS[p]}
+                {p === RETOUR_PROBLEME_AUTRE ? "Autre (précisez dans le commentaire)" : p}
               </label>
             ))}
           </div>

@@ -134,24 +134,9 @@ export const INVOICE_STATUS_LABELS: Record<InvoiceStatus, string> = {
   EN_ATTENTE_VALIDATION: "À valider",
 };
 
-/** Problèmes qu'un membre peut signaler au retour du matériel. */
-export const RETOUR_PROBLEMES = {
-  VAISSELLE_SALE: "VAISSELLE_SALE",
-  MANQUE_VERRE: "MANQUE_VERRE",
-  VERRE_CASSE: "VERRE_CASSE",
-} as const;
-
-export type RetourProbleme =
-  (typeof RETOUR_PROBLEMES)[keyof typeof RETOUR_PROBLEMES];
-
-export const RETOUR_PROBLEME_LABELS: Record<RetourProbleme, string> = {
-  VAISSELLE_SALE: "Vaisselle sale",
-  MANQUE_VERRE: "Verre(s) manquant(s)",
-  VERRE_CASSE: "Verre(s) cassé(s)",
-};
-
-export const RETOUR_PROBLEME_ORDER: RetourProbleme[] = [
-  RETOUR_PROBLEMES.VAISSELLE_SALE,
-  RETOUR_PROBLEMES.MANQUE_VERRE,
-  RETOUR_PROBLEMES.VERRE_CASSE,
-];
+/**
+ * Libellé spécial toujours proposé en plus des problèmes configurés par
+ * matériel (voir EquipmentProbleme), pour un cas non prévu — le membre
+ * précise alors dans le commentaire libre.
+ */
+export const RETOUR_PROBLEME_AUTRE = "Autre";

@@ -65,12 +65,27 @@ model Equipment {
   reservationItems ReservationItem[]
   blockedPeriods   BlockedPeriod[]
   options          EquipmentOption[]
+  problemes        EquipmentProbleme[]
 }
 
 /// Option gratuite proposée pour un matériel (ex : « avec bâches », « avec
 /// micro »). Cochable par le membre lors de la réservation. Sans incidence
 /// sur le prix ni le stock.
 model EquipmentOption {
+  id          String    @id @default(cuid())
+  equipmentId String
+  equipment   Equipment @relation(fields: [equipmentId], references: [id], onDelete: Cascade)
+  label       String
+  ordre       Int       @default(0)
+
+  @@index([equipmentId])
+}
+
+/// Problème type pouvant être signalé par un membre au retour de ce matériel
+/// (ex : « verre cassé » pour des verres, « tache » pour une nappe).
+/// Configurable par l'admin, propose à la réservation seulement les
+/// problèmes pertinents pour le matériel effectivement loué.
+model EquipmentProbleme {
   id          String    @id @default(cuid())
   equipmentId String
   equipment   Equipment @relation(fields: [equipmentId], references: [id], onDelete: Cascade)

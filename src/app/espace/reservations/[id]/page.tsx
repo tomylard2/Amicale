@@ -15,10 +15,8 @@ import {
   ROLES,
   BENEFICIAIRE_LABELS,
   INVOICE_STATUS,
-  RETOUR_PROBLEME_LABELS,
   type ReservationStatus,
   type Beneficiaire,
-  type RetourProbleme,
 } from "@/lib/constants";
 
 /** Lit les options choisies (JSON) d'une ligne de réservation. */
@@ -56,7 +54,13 @@ export default async function ReservationDetailPage({
 
   const reservation = await prisma.reservation.findUnique({
     where: { id },
-    include: { items: { include: { equipment: true } } },
+    include: {
+      items: {
+        include: {
+          equipment: { include: { problemes: { orderBy: { ordre: "asc" } } } },
+        },
+      },
+    },
   });
   if (!reservation) notFound();
 
@@ -86,14 +90,19 @@ export default async function ReservationDetailPage({
   );
   const prixTotal = reservationTotalPrice(reservation.items);
 
-  const retourProblemes = parseOptionsChoisies(
-    reservation.retourProblemes,
-  ) as RetourProbleme[];
+  const retourProblemes = parseOptionsChoisies(reservation.retourProblemes);
   const canSignalerRetour =
     !isAdmin &&
     !reservation.retourSignaleAt &&
     (reservation.statut === RESERVATION_STATUS.CONFIRMEE ||
       reservation.statut === RESERVATION_STATUS.TERMINEE);
+  const problemeChoices = Array.from(
+    new Set(
+      reservation.items.flatMap((it) =>
+        it.equipment.problemes.map((p) => p.label),
+      ),
+    ),
+  );
 
   return (
     <div className="space-y-6 max-w-2xl">
@@ -228,10 +237,7 @@ export default async function ReservationDetailPage({
             </p>
             {retourProblemes.length > 0 ? (
               <p className="text-sm">
-                Problème(s) signalé(s) :{" "}
-                {retourProblemes
-                  .map((p) => RETOUR_PROBLEME_LABELS[p] ?? p)
-                  .join(", ")}
+                Problème(s) signalé(s) : {retourProblemes.join(", ")}
               </p>
             ) : (
               <p className="text-sm text-muted-foreground">
@@ -262,7 +268,10 @@ export default async function ReservationDetailPage({
         </Card>
       ) : (
         canSignalerRetour && (
-          <SignalerRetourForm reservationId={reservation.id} />
+          <SignalerRetourForm
+            reservationId={reservation.id}
+            problemes={problemeChoices}
+          />
         )
       )}
 

@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireApprovedUser } from "@/lib/auth-guards";
-import { RESERVATION_STATUS, RETOUR_PROBLEME_ORDER, RETOUR_PROBLEME_LABELS } from "@/lib/constants";
+import { RESERVATION_STATUS, RETOUR_PROBLEME_AUTRE } from "@/lib/constants";
 import { sendEmail, siteUrl } from "@/lib/email";
 import { formatDateLongue } from "@/lib/utils";
 import { saveRetourPhoto } from "@/lib/upload";
@@ -24,7 +24,10 @@ export async function signalerRetour(
 
   const reservation = await prisma.reservation.findUnique({
     where: { id: reservationId },
-    include: { user: true },
+    include: {
+      user: true,
+      items: { include: { equipment: { include: { problemes: true } } } },
+    },
   });
   if (!reservation) return { error: "Réservation introuvable." };
   if (reservation.userId !== session.user.id) {
@@ -40,9 +43,16 @@ export async function signalerRetour(
     return { error: "Le retour a déjà été signalé pour cette réservation." };
   }
 
-  const problemes = RETOUR_PROBLEME_ORDER.filter((p) =>
-    formData.getAll("problemes").map(String).includes(p),
-  );
+  // On ne garde que des problèmes réellement proposés pour le matériel
+  // effectivement réservé (+ le libellé spécial "Autre").
+  const validLabels = new Set<string>([RETOUR_PROBLEME_AUTRE]);
+  for (const it of reservation.items) {
+    for (const p of it.equipment.problemes) validLabels.add(p.label);
+  }
+  const problemes = formData
+    .getAll("problemes")
+    .map(String)
+    .filter((p) => validLabels.has(p));
   const commentaire = String(formData.get("commentaire") ?? "").trim();
 
   let photoUrl: string | null = null;
@@ -67,16 +77,15 @@ export async function signalerRetour(
   revalidatePath("/admin/reservations");
 
   if (process.env.GMAIL_USER) {
-    const problemesLabels = problemes.map((p) => RETOUR_PROBLEME_LABELS[p]);
     await sendEmail({
       to: process.env.GMAIL_USER,
       subject:
-        problemesLabels.length > 0
+        problemes.length > 0
           ? "Retour de matériel signalé — avec problème(s)"
           : "Retour de matériel signalé",
       html: `
         <p>${reservation.user.prenom} ${reservation.user.nom} a signalé le retour du matériel pour sa réservation du ${formatDateLongue(reservation.dateDebut)} au ${formatDateLongue(reservation.dateFin)}.</p>
-        ${problemesLabels.length > 0 ? `<p>Problème(s) signalé(s) : ${problemesLabels.join(", ")}</p>` : "<p>Aucun problème signalé.</p>"}
+        ${problemes.length > 0 ? `<p>Problème(s) signalé(s) : ${problemes.join(", ")}</p>` : "<p>Aucun problème signalé.</p>"}
         ${commentaire ? `<p>Commentaire : ${commentaire}</p>` : ""}
         ${photoUrl ? `<p><a href="${siteUrl()}${photoUrl}">Voir la photo</a></p>` : ""}
         <p><a href="${siteUrl()}/espace/reservations/${reservationId}">Voir la réservation</a></p>

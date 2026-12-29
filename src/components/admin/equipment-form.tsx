@@ -17,6 +17,7 @@ type EquipmentInitial = {
   prixExponentiel?: boolean;
   photoUrl?: string | null;
   options?: string[];
+  problemes?: string[];
   tarifBeneficiaire?: boolean;
   prixAmicaleChateaubourg?: number | null;
   prixAutreAmicale?: number | null;
@@ -45,6 +46,9 @@ export function EquipmentForm({
     initial?.photoUrl ?? null,
   );
   const [options, setOptions] = useState<string[]>(initial?.options ?? []);
+  const [problemes, setProblemes] = useState<string[]>(
+    initial?.problemes ?? [],
+  );
   const [tarifBeneficiaire, setTarifBeneficiaire] = useState(
     initial?.tarifBeneficiaire ?? false,
   );
@@ -244,6 +248,49 @@ export function EquipmentForm({
           onClick={() => setOptions((prev) => [...prev, ""])}
         >
           + Ajouter une option
+        </Button>
+      </div>
+
+      {/* Problèmes signalables au retour */}
+      <div className="rounded-lg border border-border p-4 space-y-2">
+        <Label>Problèmes possibles au retour (facultatif)</Label>
+        <p className="text-xs text-muted-foreground">
+          Ex : « Verre cassé », « Vaisselle sale », « Ne fonctionne plus ».
+          Seuls les problèmes du matériel effectivement réservé seront
+          proposés au membre lors du signalement de retour (une case « Autre »
+          est toujours ajoutée automatiquement).
+        </p>
+        {problemes.map((pb, i) => (
+          <div key={i} className="flex gap-2">
+            <Input
+              name="problemes"
+              value={pb}
+              onChange={(e) =>
+                setProblemes((prev) =>
+                  prev.map((p, j) => (j === i ? e.target.value : p)),
+                )
+              }
+              placeholder="Libellé du problème"
+            />
+            <button
+              type="button"
+              onClick={() =>
+                setProblemes((prev) => prev.filter((_, j) => j !== i))
+              }
+              className="shrink-0 h-10 px-3 rounded-lg border border-border text-danger hover:bg-muted"
+              aria-label="Retirer le problème"
+            >
+              ✕
+            </button>
+          </div>
+        ))}
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => setProblemes((prev) => [...prev, ""])}
+        >
+          + Ajouter un problème
         </Button>
       </div>
 
