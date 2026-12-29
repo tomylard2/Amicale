@@ -18,8 +18,11 @@ import {
   STATUS_LABELS,
   ACTIVE_RESERVATION_STATUSES,
   BENEFICIAIRE_LABELS,
+  PAIEMENT_STATUS,
+  PAIEMENT_METHODE_LABELS,
   type ReservationStatus,
   type Beneficiaire,
+  type PaiementMethode,
 } from "@/lib/constants";
 
 /** Lit les options choisies (JSON) d'une ligne de réservation. */
@@ -375,6 +378,19 @@ export default async function AdminReservationsPage({
                           <span className="text-muted-foreground">
                             {" "}
                             · caution {formatEuros(cautionTotale)}
+                          </span>
+                        )}
+                      </p>
+                      <p className="text-sm mt-0.5">
+                        {r.paiementStatut === PAIEMENT_STATUS.PAYE ? (
+                          <span className="text-success font-medium">
+                            ✅ Payé
+                            {r.paiementMethode &&
+                              ` (${PAIEMENT_METHODE_LABELS[r.paiementMethode as PaiementMethode]})`}
+                          </span>
+                        ) : (
+                          <span className="text-amber-700">
+                            ⏳ Reste à payer : {formatEuros(prixTotal)}
                           </span>
                         )}
                       </p>

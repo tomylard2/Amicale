@@ -170,10 +170,11 @@ export async function createReservation(
   const allowedBeneficiaires =
     ALLOWED_BENEFICIAIRES[(currentUser?.categorie as MemberCategory) ?? "CHATEAUBOURG"];
 
+  let reservationId: string;
   try {
     // Transaction : on revérifie les disponibilités AU MOMENT de créer,
     // ce qui empêche deux réservations concurrentes de dépasser le stock.
-    await prisma.$transaction(async (tx) => {
+    reservationId = await prisma.$transaction(async (tx) => {
       const availability = await computeAvailability(dateDebut, dateFin, {
         client: tx,
       });
@@ -184,7 +185,7 @@ export async function createReservation(
         false, // pas d'édition de prix à la création (côté membre)
       );
 
-      await tx.reservation.create({
+      const created = await tx.reservation.create({
         data: {
           userId: session.user.id,
           dateDebut,
@@ -194,6 +195,7 @@ export async function createReservation(
           items: { create: itemsToCreate },
         },
       });
+      return created.id;
     });
   } catch (e) {
     return {
@@ -217,7 +219,7 @@ export async function createReservation(
     });
   }
 
-  redirect("/espace/reservations?success=1");
+  redirect(`/espace/reservations/${reservationId}?nouvelle=1`);
 }
 
 /**

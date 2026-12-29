@@ -53,10 +53,10 @@ export default async function ReservationDetailPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ updated?: string; paiement?: string }>;
+  searchParams: Promise<{ updated?: string; paiement?: string; nouvelle?: string }>;
 }) {
   const { id } = await params;
-  const { updated, paiement } = await searchParams;
+  const { updated, paiement, nouvelle } = await searchParams;
   const session = await auth();
 
   const reservation = await prisma.reservation.findUnique({
@@ -121,6 +121,47 @@ export default async function ReservationDetailPage({
           {isAdmin ? "← Retour aux réservations" : "← Retour à mes réservations"}
         </Link>
       </div>
+
+      {nouvelle === "1" && reservation.paiementStatut !== PAIEMENT_STATUS.PAYE && (
+        <Card className="border-primary/30 bg-primary/5">
+          <CardContent className="space-y-4">
+            <div>
+              <h2 className="text-lg font-bold">
+                Récapitulatif de votre demande
+              </h2>
+              <p className="text-sm text-muted-foreground mt-1">
+                Votre demande de réservation a bien été envoyée, elle est en
+                attente de validation par un administrateur.
+              </p>
+            </div>
+            <div className="space-y-1">
+              <p className="text-sm">
+                <span className="text-muted-foreground">Prix total : </span>
+                <span className="font-semibold">{formatEuros(prixTotal)}</span>
+              </p>
+              {cautionTotale > 0 && (
+                <p className="text-sm text-muted-foreground">
+                  Caution totale : {formatEuros(cautionTotale)} (à régler sur
+                  place)
+                </p>
+              )}
+            </div>
+            <div>
+              <p className="text-sm font-medium mb-2">
+                Comment souhaitez-vous régler le prix de la location ?
+              </p>
+              <div className="flex items-center gap-3 flex-wrap">
+                <PayerEnLigneButton reservationId={reservation.id} />
+                <Button asChild variant="outline">
+                  <Link href={`/espace/reservations/${reservation.id}`}>
+                    Payer à la réception
+                  </Link>
+                </Button>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {updated && (
         <p className="rounded-lg bg-green-50 border border-green-200 text-green-800 text-sm px-4 py-3">

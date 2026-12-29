@@ -68,12 +68,7 @@ function ReservationCard({ r }: { r: ReservationWithItems }) {
   );
 }
 
-export default async function ReservationsPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ success?: string }>;
-}) {
-  const { success } = await searchParams;
+export default async function ReservationsPage() {
   const session = await auth();
   const reservations = await getReservations(session!.user.id);
   const today = parseDateInput(todayInput());
@@ -94,13 +89,6 @@ export default async function ReservationsPage({
           <Link href="/espace/reserver">+ Nouvelle réservation</Link>
         </Button>
       </div>
-
-      {success && (
-        <p className="rounded-lg bg-green-50 border border-green-200 text-green-800 text-sm px-4 py-3">
-          ✅ Votre réservation a bien été enregistrée. Elle est en attente de
-          validation par un administrateur.
-        </p>
-      )}
 
       {reservations.length === 0 ? (
         <Card className="p-10 text-center text-muted-foreground">
