@@ -107,7 +107,7 @@ export default async function ReservationDetailPage({
 
   const retourProblemes = parseOptionsChoisies(reservation.retourProblemes);
   const canSignalerRetour =
-    !isAdmin &&
+    reservation.userId === session!.user.id &&
     !reservation.retourSignaleAt &&
     (reservation.statut === RESERVATION_STATUS.CONFIRMEE ||
       reservation.statut === RESERVATION_STATUS.TERMINEE);
